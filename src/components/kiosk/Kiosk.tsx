@@ -646,19 +646,22 @@ function Loyalty({ s, totals, dispatch }: ScreenProps) {
   const pct = Math.min(100, ((NEXT_TIER.current + totals.goods) / NEXT_TIER.spend) * 100);
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5">
-        <h2 className={H1}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4">
+        <h2 className={`shrink-0 ${H1}`}>
           Карта <Mark>лояльности</Mark>
         </h2>
-        <p className="mt-2 text-sm text-muted-foreground">Скидка 5% и баллы за каждую покупку</p>
+        <p className="mt-1.5 shrink-0 text-sm text-muted-foreground">
+          Скидка 5% и баллы за каждую покупку
+        </p>
         {!s.loyalty ? (
           <>
-            <div className="mt-6 flex rounded-lg bg-secondary p-1">
+            <div className="mt-4 flex shrink-0 rounded-lg bg-secondary p-1">
               {(["qr", "phone"] as const).map((m) => (
                 <button
                   key={m}
+                  type="button"
                   onClick={() => setMode(m)}
-                  className={`flex-1 rounded-md py-2.5 text-sm font-medium transition ${
+                  className={`flex-1 rounded-md py-2 text-sm font-medium transition ${
                     mode === m ? "bg-on-surface text-surface" : "text-muted-foreground"
                   }`}
                 >
@@ -667,65 +670,75 @@ function Loyalty({ s, totals, dispatch }: ScreenProps) {
               ))}
             </div>
             {mode === "qr" ? (
-              <button
-                onClick={read}
-                className="relative mx-auto mt-8 grid aspect-square w-72 place-items-center overflow-hidden rounded-2xl bg-on-surface text-surface"
-              >
-                {[
-                  ["top-4 left-4", "border-l-2 border-t-2"],
-                  ["top-4 right-4", "border-r-2 border-t-2"],
-                  ["bottom-4 left-4", "border-b-2 border-l-2"],
-                  ["bottom-4 right-4", "border-b-2 border-r-2"],
-                ].map(([pos, b]) => (
-                  <span
-                    key={pos}
-                    className={`absolute size-10 rounded-md border-primary ${pos} ${b}`}
-                  />
-                ))}
-                <div className="absolute inset-x-8 h-0.5 bg-primary animate-scanline" />
-                <div className="text-center text-sm leading-relaxed">
-                  {reading ? (
-                    <span className="font-medium text-primary">Считываем…</span>
-                  ) : (
-                    <>
-                      Поднесите QR‑код
-                      <br />
-                      к камере
-                      <br />
-                      <span className="mt-3 inline-block text-xs text-primary">
-                        (нажмите для демо)
-                      </span>
-                    </>
-                  )}
-                </div>
-              </button>
+              <div className="flex min-h-0 flex-1 items-center justify-center py-3">
+                <button
+                  type="button"
+                  onClick={read}
+                  className="relative grid aspect-square w-[clamp(10.5rem,27dvh,15rem)] place-items-center overflow-hidden rounded-2xl bg-on-surface text-surface"
+                >
+                  {[
+                    ["top-3 left-3", "border-l-2 border-t-2"],
+                    ["top-3 right-3", "border-r-2 border-t-2"],
+                    ["bottom-3 left-3", "border-b-2 border-l-2"],
+                    ["bottom-3 right-3", "border-b-2 border-r-2"],
+                  ].map(([pos, b]) => (
+                    <span
+                      key={pos}
+                      className={`absolute size-7 rounded-md border-primary ${pos} ${b}`}
+                    />
+                  ))}
+                  <div className="absolute inset-x-5 h-0.5 bg-primary animate-scanline" />
+                  <div className="px-3 text-center text-xs leading-relaxed sm:text-sm">
+                    {reading ? (
+                      <span className="font-medium text-primary">Считываем…</span>
+                    ) : (
+                      <>
+                        Поднесите QR‑код
+                        <br />
+                        к камере
+                        <br />
+                        <span className="mt-2 inline-block text-[11px] text-primary sm:text-xs">
+                          (нажмите для демо)
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </button>
+              </div>
             ) : (
-              <div className="mt-6">
-                <div className="rounded-lg bg-secondary px-5 py-4 text-2xl font-semibold tracking-wider tabular-nums">
-                  +7 {phone.padEnd(10, "·").replace(/(.{3})(.{3})(.{2})(.{2})/, "$1 $2‑$3‑$4")}
+              <div className="mt-3 flex min-h-0 flex-1 flex-col gap-2 pb-2">
+                <div className="flex shrink-0 items-stretch gap-2">
+                  <div className="flex min-w-0 flex-1 items-center rounded-lg bg-secondary px-3.5 py-2.5 text-[15px] font-semibold tracking-wide tabular-nums sm:text-base">
+                    <span className="truncate">
+                      +7 {phone.padEnd(10, "·").replace(/(.{3})(.{3})(.{2})(.{2})/, "$1 $2‑$3‑$4")}
+                    </span>
+                  </div>
+                  <Btn
+                    disabled={phone.length < 10}
+                    onClick={read}
+                    className="shrink-0 px-4 py-2.5 text-xs sm:text-sm"
+                  >
+                    {reading ? "Ищем…" : "Найти карту"}
+                  </Btn>
                 </div>
-                <div className="mt-3 grid grid-cols-3 gap-2">
+                <div className="grid min-h-0 flex-1 max-h-[16rem] grid-cols-3 grid-rows-4 gap-1.5">
                   {["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].map((k) =>
                     k === "" ? (
                       <span key="empty" />
                     ) : (
                       <button
                         key={k}
+                        type="button"
                         aria-label={k === "⌫" ? "Стереть" : k}
                         onClick={() =>
                           setPhone((p) => (k === "⌫" ? p.slice(0, -1) : p.length < 10 ? p + k : p))
                         }
-                        className="grid h-14 place-items-center rounded-lg bg-secondary text-xl font-medium transition active:bg-primary"
+                        className="grid h-full min-h-8 place-items-center rounded-lg bg-secondary text-lg font-medium transition active:bg-primary sm:text-xl"
                       >
-                        {k === "⌫" ? <Delete className="size-5" /> : k}
+                        {k === "⌫" ? <Delete className="size-4 sm:size-5" /> : k}
                       </button>
                     ),
                   )}
-                </div>
-                <div className="mt-4">
-                  <Btn disabled={phone.length < 10} onClick={read} className="w-full">
-                    {reading ? "Ищем карту…" : "Найти карту"}
-                  </Btn>
                 </div>
               </div>
             )}
