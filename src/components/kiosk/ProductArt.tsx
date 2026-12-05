@@ -4,6 +4,22 @@ const imgs = import.meta.glob("../../assets/products/*.jpg", {
 }) as Record<string, string>;
 export const productImg = (id: string) => imgs[`../../assets/products/${id}.jpg`];
 
+let preloaded: HTMLImageElement[] | null = null;
+
+/** Preload and decode all product and gift sample thumbnails into browser cache. */
+export function preloadProductImages() {
+  if (typeof window === "undefined" || preloaded) return;
+  preloaded = Object.entries(imgs)
+    .filter(([key]) => !key.endsWith("/hero.jpg"))
+    .map(([, src]) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = src;
+      img.decode?.().catch(() => {});
+      return img;
+    });
+}
+
 export function ProductArt({ id, size = 96 }: { id: string; size?: number }) {
   return (
     <div
@@ -15,7 +31,8 @@ export function ProductArt({ id, size = 96 }: { id: string; size?: number }) {
         alt=""
         width={size}
         height={size}
-        loading="lazy"
+        loading="eager"
+        decoding="sync"
         className="size-full object-contain"
       />
     </div>

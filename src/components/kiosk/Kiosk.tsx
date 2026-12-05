@@ -34,12 +34,13 @@ import {
 } from "./data";
 import { BackgroundGradientAnimation } from "@/components/ui/background-gradient-animation";
 import { cn } from "@/lib/utils";
-import { ProductArt, productImg } from "./ProductArt";
+import { ProductArt, preloadProductImages, productImg } from "./ProductArt";
 
 type Step = "welcome" | "scan" | "loyalty" | "bag" | "pay" | "done";
 type State = {
   step: Step;
   cart: Record<string, number>;
+  order: string[];
   loyalty: boolean;
   usePoints: boolean;
   bag: BagId;
@@ -59,6 +60,7 @@ type Action =
 const init: State = {
   step: "welcome",
   cart: {},
+  order: [],
   loyalty: false,
   usePoints: false,
   bag: "none",
@@ -71,15 +73,26 @@ function reducer(s: State, a: Action): State {
     case "go":
       return { ...s, step: a.step };
     case "add":
-      return { ...s, cart: { ...s.cart, [a.id]: (s.cart[a.id] ?? 0) + 1 }, lastScanned: a.id };
+      return {
+        ...s,
+        cart: { ...s.cart, [a.id]: (s.cart[a.id] ?? 0) + 1 },
+        order: [a.id, ...s.order.filter((id) => id !== a.id)],
+        lastScanned: a.id,
+      };
     case "qty": {
       const n = (s.cart[a.id] ?? 0) + a.d;
       const cart = { ...s.cart };
-      if (n <= 0) delete cart[a.id];
-      else cart[a.id] = n;
+      let order = s.order;
+      if (n <= 0) {
+        delete cart[a.id];
+        order = s.order.filter((id) => id !== a.id);
+      } else {
+        cart[a.id] = n;
+      }
       return {
         ...s,
         cart,
+        order,
         lastScanned: n <= 0 && s.lastScanned === a.id ? null : s.lastScanned,
       };
     }
@@ -136,13 +149,17 @@ const GRADIENT = {
 
 export function Kiosk() {
   const [s, dispatch] = useReducer(reducer, init);
+  useEffect(() => {
+    preloadProductImages();
+  }, []);
   const lines = useMemo(
     () =>
-      Object.entries(s.cart).flatMap(([id, q]) => {
+      s.order.flatMap((id) => {
+        const q = s.cart[id] ?? 0;
         const p = byId(id);
-        return p ? [{ p, q }] : [];
+        return p && q > 0 ? [{ p, q }] : [];
       }),
-    [s.cart],
+    [s.cart, s.order],
   );
   const goods = lines.reduce((a, l) => a + l.p.price * l.q, 0);
   const loyaltyDiscount = s.loyalty ? Math.round(goods * 0.05) : 0;
