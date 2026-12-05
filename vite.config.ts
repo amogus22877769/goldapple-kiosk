@@ -9,10 +9,23 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
+// GitHub Pages is a static host that serves the site from a subpath
+// (https://<owner>.github.io/<repo>/). The mode is switched on only by the PAGES_BASE env var set
+// in .github/workflows/deploy.yml; regular builds (local and Lovable) are untouched.
+const pagesBase = process.env["PAGES_BASE"];
+
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+    // Pages has no server runtime: bake every route into a static index.html instead.
+    ...(pagesBase && { prerender: { enabled: true } }),
   },
+  ...(pagesBase && {
+    // Nitro only builds the Cloudflare Worker, which a static host cannot run.
+    nitro: false,
+    // Also becomes the router basepath.
+    vite: { base: pagesBase },
+  }),
 });
