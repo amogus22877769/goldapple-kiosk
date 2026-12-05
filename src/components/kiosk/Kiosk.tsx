@@ -162,19 +162,21 @@ export function Kiosk() {
         interactive={false}
         containerClassName="pointer-events-none absolute inset-0 h-full w-full"
       />
-      <div className="relative z-10 flex h-[min(860px,calc(100dvh-1rem))] w-full max-w-[440px] flex-col rounded-[2rem] border border-white/15 bg-[#141414] p-2.5 shadow-[0_30px_90px_rgba(0,0,0,0.85)] sm:h-[min(860px,calc(100dvh-2rem))] sm:p-3.5">
+      <div className="relative z-10 flex h-[min(860px,calc(100dvh-1rem))] w-full max-w-[440px] flex-col rounded-[2rem] border border-white/80 bg-[#f1f1ee] p-2.5 shadow-[0_30px_90px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.25)] sm:h-[min(860px,calc(100dvh-2rem))] sm:p-3.5">
         <div className="mb-2 flex shrink-0 items-center justify-between px-2 select-none">
           <div className="flex items-center gap-1.5">
-            <span className="size-1.5 rounded-full bg-white/30" />
-            <span className="text-[9px] font-medium tracking-[0.14em] text-white/35 lowercase">
+            <span className="size-1.5 rounded-full bg-black/25" />
+            <span className="text-[9px] font-semibold tracking-[0.14em] text-black/45 lowercase">
               ксо · 07
             </span>
           </div>
-          <div className="h-1 w-14 rounded-full bg-primary/90 shadow-[0_0_12px_rgba(220,255,0,0.65)]" />
+          <div className="h-1.5 w-14 rounded-full bg-on-surface p-[1px]">
+            <div className="h-full w-full rounded-full bg-primary shadow-[0_0_10px_rgba(220,255,0,0.85)]" />
+          </div>
           <div className="w-10" aria-hidden="true" />
         </div>
 
-        <div className="@container relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface text-on-surface ring-1 ring-white/10 lowercase">
+        <div className="@container relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface text-on-surface ring-1 ring-black/15 shadow-sm lowercase">
           <Header step={s.step} onHome={() => dispatch({ t: "reset" })} />
           <div key={s.step} className="relative z-10 flex min-h-0 flex-1 flex-col animate-rise">
             {s.step === "welcome" && (
@@ -208,46 +210,48 @@ function KioskDeck({ step }: { step: Step }) {
   const doneActive = step === "done";
   return (
     <div className="mt-2.5 grid shrink-0 grid-cols-3 gap-2 select-none" aria-hidden="true">
-      <div className="flex flex-col items-center justify-between rounded-xl border border-white/10 bg-[#0b0b0b] px-2 py-2">
-        <div
-          className={cn(
-            "h-1 w-full max-w-[4.5rem] rounded-full transition-all",
-            scanActive
-              ? "bg-primary shadow-[0_0_10px_rgba(220,255,0,0.85)]"
-              : "bg-primary/25",
-          )}
-        />
-        <span className="mt-1.5 text-[9px] font-medium tracking-[0.1em] text-white/40 lowercase">
+      <div className="flex flex-col items-center justify-between rounded-xl border border-black/10 bg-[#e5e5e0] px-2 py-2">
+        <div className="flex h-2.5 w-full max-w-[4.5rem] items-center justify-center rounded-full bg-on-surface px-1.5">
+          <div
+            className={cn(
+              "h-0.5 w-full rounded-full transition-all",
+              scanActive
+                ? "bg-primary shadow-[0_0_8px_rgba(220,255,0,0.9)]"
+                : "bg-primary/45",
+            )}
+          />
+        </div>
+        <span className="mt-1.5 text-[9px] font-semibold tracking-[0.1em] text-black/50 lowercase">
           сканер
         </span>
       </div>
-      <div className="flex flex-col items-center justify-between rounded-xl border border-white/10 bg-[#0b0b0b] px-2 py-2">
+      <div className="flex flex-col items-center justify-between rounded-xl border border-black/10 bg-[#e5e5e0] px-2 py-2">
         <div className="flex items-center gap-1.5">
           <Nfc
             className={cn(
               "size-3.5 transition-colors",
-              payActive ? "text-primary" : "text-white/35",
+              payActive ? "text-on-surface" : "text-black/45",
             )}
           />
           <span
             className={cn(
-              "h-1 w-7 rounded-full transition-colors",
-              payActive ? "bg-primary/80" : "bg-white/15",
+              "h-1.5 w-7 rounded-full transition-colors",
+              payActive ? "bg-primary ring-1 ring-on-surface/30" : "bg-black/20",
             )}
           />
         </div>
-        <span className="mt-1 text-[9px] font-medium tracking-[0.1em] text-white/40 lowercase">
+        <span className="mt-1 text-[9px] font-semibold tracking-[0.1em] text-black/50 lowercase">
           терминал
         </span>
       </div>
-      <div className="relative flex flex-col items-center justify-between rounded-xl border border-white/10 bg-[#0b0b0b] px-2 py-2">
-        <div className="relative flex h-2 w-full max-w-[4.5rem] items-center justify-center">
-          <div className="h-1 w-full rounded-full bg-black ring-1 ring-white/15" />
+      <div className="relative flex flex-col items-center justify-between rounded-xl border border-black/10 bg-[#e5e5e0] px-2 py-2">
+        <div className="relative flex h-2.5 w-full max-w-[4.5rem] items-center justify-center">
+          <div className="h-1 w-full rounded-full bg-on-surface" />
           {doneActive && (
-            <div className="absolute top-0.5 h-3.5 w-8 rounded-b-sm bg-white/90 shadow-sm" />
+            <div className="absolute top-1 h-3.5 w-8 rounded-b-sm border border-black/15 bg-white shadow-xs" />
           )}
         </div>
-        <span className="mt-1.5 text-[9px] font-medium tracking-[0.1em] text-white/40 lowercase">
+        <span className="mt-1.5 text-[9px] font-semibold tracking-[0.1em] text-black/50 lowercase">
           чек
         </span>
       </div>
