@@ -4,15 +4,15 @@ import { Kiosk } from "@/components/kiosk/Kiosk";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Касса самообслуживания — Золотое Яблоко" },
+      { title: "касса самообслуживания — золотое яблоко" },
       {
         name: "description",
-        content: "Интерактивный прототип кассы самообслуживания в стиле Золотого Яблока.",
+        content: "интерактивный прототип кассы самообслуживания в стиле золотого яблока.",
       },
-      { property: "og:title", content: "Касса самообслуживания — Золотое Яблоко" },
+      { property: "og:title", content: "касса самообслуживания — золотое яблоко" },
       {
         property: "og:description",
-        content: "Интерактивный прототип кассы самообслуживания.",
+        content: "интерактивный прототип кассы самообслуживания.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

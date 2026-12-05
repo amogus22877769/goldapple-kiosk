@@ -32,6 +32,7 @@ import {
   type BagId,
   type Product,
 } from "./data";
+import { BackgroundGradientAnimation } from "@/components/ui/background-gradient-animation";
 import { cn } from "@/lib/utils";
 import { ProductArt, productImg } from "./ProductArt";
 
@@ -103,7 +104,7 @@ const STEPS: { id: Step; label: string }[] = [
 ];
 
 const H1 = "text-[2rem] font-semibold leading-[1.08] tracking-[-0.03em]";
-const META = "text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground";
+const META = "text-[11px] font-medium tracking-[0.06em] text-muted-foreground";
 const BTN = {
   dark: "bg-on-surface text-surface disabled:bg-on-surface/8 disabled:text-on-surface/35",
   lime: "bg-primary text-primary-foreground disabled:bg-on-surface/8 disabled:text-on-surface/35",
@@ -121,6 +122,17 @@ const SEND: [string, LucideIcon][] = [
   ["На e‑mail", Mail],
   ["В SMS", MessageSquare],
 ];
+// Brand colors for the animated background: black with lime #DCFF00 (220, 255, 0) glows.
+const GRADIENT = {
+  gradientBackgroundStart: "rgb(0, 0, 0)",
+  gradientBackgroundEnd: "rgb(22, 26, 0)",
+  firstColor: "220, 255, 0",
+  secondColor: "220, 255, 0",
+  thirdColor: "220, 255, 0",
+  fourthColor: "220, 255, 0",
+  fifthColor: "220, 255, 0",
+  pointerColor: "220, 255, 0",
+};
 
 export function Kiosk() {
   const [s, dispatch] = useReducer(reducer, init);
@@ -144,29 +156,100 @@ export function Kiosk() {
   const totals = { goods, loyaltyDiscount, bagPrice, pointsUsed, total, count };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-on-surface p-4">
-      <div className="pointer-events-none absolute left-1/2 top-1/2 size-[70vmin] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/20 blur-[100px]" />
-      <div
-        className="relative flex aspect-[9/16] w-full max-w-[600px] flex-col overflow-hidden rounded-[2.5rem] bg-surface text-on-surface shadow-2xl"
-        style={{ maxHeight: "calc(100vh - 2rem)" }}
-      >
-        <Header step={s.step} onHome={() => dispatch({ t: "reset" })} />
-        <div key={s.step} className="relative z-10 flex min-h-0 flex-1 flex-col animate-rise">
-          {s.step === "welcome" && <Welcome onStart={() => dispatch({ t: "go", step: "scan" })} />}
-          {s.step === "scan" && <Scan s={s} lines={lines} totals={totals} dispatch={dispatch} />}
-          {s.step === "loyalty" && <Loyalty s={s} totals={totals} dispatch={dispatch} />}
-          {s.step === "bag" && <Bag s={s} totals={totals} dispatch={dispatch} />}
-          {s.step === "pay" && (
-            <Pay
-              totals={totals}
-              onPaid={() => dispatch({ t: "go", step: "done" })}
-              onBack={() => dispatch({ t: "go", step: "bag" })}
-            />
+    <div className="relative flex min-h-screen items-center justify-center bg-on-surface p-2 sm:p-4">
+      <BackgroundGradientAnimation
+        {...GRADIENT}
+        interactive={false}
+        containerClassName="pointer-events-none absolute inset-0 h-full w-full"
+      />
+      <div className="relative z-10 flex h-[min(860px,calc(100dvh-1rem))] w-full max-w-[440px] flex-col rounded-[2rem] border border-white/15 bg-[#141414] p-2.5 shadow-[0_30px_90px_rgba(0,0,0,0.85)] sm:h-[min(860px,calc(100dvh-2rem))] sm:p-3.5">
+        <div className="mb-2 flex shrink-0 items-center justify-between px-2 select-none">
+          <div className="flex items-center gap-1.5">
+            <span className="size-1.5 rounded-full bg-white/30" />
+            <span className="text-[9px] font-medium tracking-[0.14em] text-white/35 lowercase">
+              ксо · 07
+            </span>
+          </div>
+          <div className="h-1 w-14 rounded-full bg-primary/90 shadow-[0_0_12px_rgba(220,255,0,0.65)]" />
+          <div className="w-10" aria-hidden="true" />
+        </div>
+
+        <div className="@container relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface text-on-surface ring-1 ring-white/10 lowercase">
+          <Header step={s.step} onHome={() => dispatch({ t: "reset" })} />
+          <div key={s.step} className="relative z-10 flex min-h-0 flex-1 flex-col animate-rise">
+            {s.step === "welcome" && (
+              <Welcome onStart={() => dispatch({ t: "go", step: "scan" })} />
+            )}
+            {s.step === "scan" && <Scan s={s} lines={lines} totals={totals} dispatch={dispatch} />}
+            {s.step === "loyalty" && <Loyalty s={s} totals={totals} dispatch={dispatch} />}
+            {s.step === "bag" && <Bag s={s} totals={totals} dispatch={dispatch} />}
+            {s.step === "pay" && (
+              <Pay
+                totals={totals}
+                onPaid={() => dispatch({ t: "go", step: "done" })}
+                onBack={() => dispatch({ t: "go", step: "bag" })}
+              />
+            )}
+            {s.step === "done" && (
+              <Done s={s} lines={lines} totals={totals} onReset={() => dispatch({ t: "reset" })} />
+            )}
+          </div>
+        </div>
+
+        <KioskDeck step={s.step} />
+      </div>
+    </div>
+  );
+}
+
+function KioskDeck({ step }: { step: Step }) {
+  const scanActive = step === "scan" || step === "loyalty";
+  const payActive = step === "pay";
+  const doneActive = step === "done";
+  return (
+    <div className="mt-2.5 grid shrink-0 grid-cols-3 gap-2 select-none" aria-hidden="true">
+      <div className="flex flex-col items-center justify-between rounded-xl border border-white/10 bg-[#0b0b0b] px-2 py-2">
+        <div
+          className={cn(
+            "h-1 w-full max-w-[4.5rem] rounded-full transition-all",
+            scanActive
+              ? "bg-primary shadow-[0_0_10px_rgba(220,255,0,0.85)]"
+              : "bg-primary/25",
           )}
-          {s.step === "done" && (
-            <Done s={s} lines={lines} totals={totals} onReset={() => dispatch({ t: "reset" })} />
+        />
+        <span className="mt-1.5 text-[9px] font-medium tracking-[0.1em] text-white/40 lowercase">
+          сканер
+        </span>
+      </div>
+      <div className="flex flex-col items-center justify-between rounded-xl border border-white/10 bg-[#0b0b0b] px-2 py-2">
+        <div className="flex items-center gap-1.5">
+          <Nfc
+            className={cn(
+              "size-3.5 transition-colors",
+              payActive ? "text-primary" : "text-white/35",
+            )}
+          />
+          <span
+            className={cn(
+              "h-1 w-7 rounded-full transition-colors",
+              payActive ? "bg-primary/80" : "bg-white/15",
+            )}
+          />
+        </div>
+        <span className="mt-1 text-[9px] font-medium tracking-[0.1em] text-white/40 lowercase">
+          терминал
+        </span>
+      </div>
+      <div className="relative flex flex-col items-center justify-between rounded-xl border border-white/10 bg-[#0b0b0b] px-2 py-2">
+        <div className="relative flex h-2 w-full max-w-[4.5rem] items-center justify-center">
+          <div className="h-1 w-full rounded-full bg-black ring-1 ring-white/15" />
+          {doneActive && (
+            <div className="absolute top-0.5 h-3.5 w-8 rounded-b-sm bg-white/90 shadow-sm" />
           )}
         </div>
+        <span className="mt-1.5 text-[9px] font-medium tracking-[0.1em] text-white/40 lowercase">
+          чек
+        </span>
       </div>
     </div>
   );
@@ -184,19 +267,21 @@ type Line = { p: Product; q: number };
 type ScreenProps = { s: State; totals: Totals; dispatch: React.Dispatch<Action> };
 
 function Mark({ children }: { children: React.ReactNode }) {
-  return <span className="rounded-lg bg-primary px-1.5 text-primary-foreground">{children}</span>;
+  return <span className="rounded-sm bg-primary px-1.5 text-primary-foreground">{children}</span>;
 }
 
 function Btn({
   variant = "dark",
   className = "",
+  type = "button",
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof BTN }) {
   return (
     <button
+      type={type}
       {...props}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-full px-6 py-4 text-[15px] font-semibold tracking-tight transition active:scale-[.98] disabled:active:scale-100",
+        "inline-flex items-center justify-center gap-2 rounded-lg px-6 py-4 text-[15px] font-semibold tracking-tight transition active:scale-[.98] disabled:active:scale-100",
         BTN[variant],
         className,
       )}
@@ -213,69 +298,58 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Logo() {
-  return (
-    <div className="flex min-w-0 items-center gap-3">
-      <div className="grid size-10 shrink-0 place-items-center rounded-full bg-on-surface">
-        <Apple className="size-5 text-primary" fill="currentColor" strokeWidth={1.5} />
-      </div>
-      <div className="min-w-0 leading-none">
-        <div className="truncate text-[13px] font-bold uppercase tracking-[-0.01em]">
-          Золотое Яблоко
-        </div>
-        <div className="mt-1.5 truncate text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-          Касса самообслуживания
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function Header({ step, onHome }: { step: Step; onHome: () => void }) {
   const idx = STEPS.findIndex((x) => x.id === step);
-  const [help, setHelp] = useState(false);
-  useEffect(() => {
-    if (!help) return;
-    const t = setTimeout(() => setHelp(false), 3000);
-    return () => clearTimeout(t);
-  }, [help]);
-  const inFlow = step !== "welcome" && step !== "done";
+  const showHelp = step !== "done";
   return (
-    <div className="relative z-20 px-5 pt-6">
-      <div className="flex items-center justify-between">
+    <div className="relative z-20 px-4 pt-4">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5">
         <button
+          type="button"
           onClick={onHome}
           aria-label="В начало"
-          className="min-w-0 rounded-2xl transition active:opacity-60"
+          className="grid size-9 shrink-0 justify-self-start place-items-center rounded-lg bg-on-surface transition active:opacity-60"
         >
-          <Logo />
+          <Apple className="size-5 text-primary" fill="currentColor" strokeWidth={1.5} />
         </button>
-        {inFlow &&
-          (help ? (
-            <div className="rounded-full bg-on-surface px-4 py-2.5 text-xs font-medium text-surface">
-              Консультант уже идёт к вам
-            </div>
-          ) : (
-            <button
-              onClick={() => setHelp(true)}
-              className="flex shrink-0 items-center gap-2 rounded-full border border-border px-4 py-2.5 text-xs font-medium transition active:bg-secondary"
-            >
-              <Bell className="size-4" />
-              <span className="hidden sm:inline">Позвать консультанта</span>
-            </button>
-          ))}
+        <button
+          type="button"
+          onClick={onHome}
+          className="min-w-0 justify-self-center text-center leading-none transition active:opacity-60"
+        >
+          <div className="truncate text-[13px] font-bold tracking-[-0.01em]">Золотое Яблоко</div>
+          <div className="mt-1 truncate text-[10px] font-medium tracking-[0.06em] text-muted-foreground">
+            Касса самообслуживания
+          </div>
+        </button>
+        {showHelp ? (
+          <button
+            type="button"
+            onClick={() => alert("консультант уже идёт к вам ✨")}
+            aria-label="Позвать консультанта"
+            className="flex shrink-0 justify-self-end items-center gap-1 rounded-lg border border-border px-2 py-1.5 text-[10.5px] font-medium leading-[1.1] transition active:bg-secondary"
+          >
+            <Bell className="size-3.5 shrink-0" />
+            <span className="hidden @[340px]:inline text-left">
+              Позвать
+              <br className="@[460px]:hidden" /> консультанта
+            </span>
+          </button>
+        ) : (
+          <div />
+        )}
       </div>
       {idx >= 0 && (
-        <div className="mt-5 flex gap-1.5">
+        <div className="mt-4 flex gap-1.5">
           {STEPS.map((x, i) => (
             <div key={x.id} className="flex-1">
               <div
-                className={`h-1 rounded-full transition-all duration-500 ${
+                className={`h-1 transition-all duration-500 ${
                   i < idx ? "bg-on-surface" : i === idx ? "bg-primary" : "bg-secondary"
                 }`}
               />
               <div
-                className={`mt-2 text-[11px] font-medium uppercase tracking-[0.12em] ${
+                className={`mt-1.5 text-[11px] font-medium tracking-[0.06em] ${
                   i === idx ? "text-on-surface" : "text-muted-foreground"
                 }`}
               >
@@ -299,7 +373,7 @@ function Footer({
   onBack?: () => void;
 }) {
   return (
-    <div className="mx-4 mb-4 mt-2 rounded-3xl bg-secondary p-3">
+    <div className="mx-4 mb-4 mt-2 rounded-xl bg-secondary p-3">
       <div className="flex items-end justify-between px-3 pt-2">
         <div className={META}>Итого · {totals.count} шт.</div>
         <div className="text-[1.75rem] font-semibold leading-none tracking-[-0.03em] tabular-nums">
@@ -319,16 +393,15 @@ function Footer({
 }
 
 function Welcome({ onStart }: { onStart: () => void }) {
-  const [lang, setLang] = useState<"RU" | "EN">("RU");
   return (
     <div onClick={onStart} className="flex min-h-0 flex-1 cursor-pointer flex-col px-4 pb-6 pt-4">
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-[2rem] bg-secondary">
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-secondary">
         <img
           src={productImg("hero")}
           alt="Парфюмерия"
           className="absolute inset-0 size-full object-cover object-[50%_35%]"
         />
-        <div className="absolute left-4 top-4 rounded-full bg-surface px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em]">
+        <div className="absolute left-4 top-4 rounded-lg bg-surface px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.08em]">
           Добро пожаловать
         </div>
       </div>
@@ -353,21 +426,6 @@ function Welcome({ onStart }: { onStart: () => void }) {
           Коснитесь, чтобы начать
           <ArrowRight className="size-5" />
         </Btn>
-        <div className="mt-4 flex justify-center" onClick={(e) => e.stopPropagation()}>
-          <div className="flex gap-1 rounded-full bg-secondary p-1">
-            {(["RU", "EN"] as const).map((l) => (
-              <button
-                key={l}
-                onClick={() => setLang(l)}
-                className={`rounded-full px-5 py-2 text-xs font-semibold transition ${
-                  lang === l ? "bg-on-surface text-surface" : "text-muted-foreground"
-                }`}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
     </div>
   );
@@ -391,7 +449,7 @@ function Scan({ s, lines, totals, dispatch }: ScreenProps & { lines: Line[] }) {
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5">
-        <div className="relative overflow-hidden rounded-3xl bg-on-surface p-5 text-surface">
+        <div className="relative overflow-hidden rounded-xl bg-on-surface p-5 text-surface">
           {flash > 0 && (
             <div
               key={flash}
@@ -399,7 +457,7 @@ function Scan({ s, lines, totals, dispatch }: ScreenProps & { lines: Line[] }) {
             />
           )}
           <div className="flex items-center gap-4">
-            <div className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-surface/10">
+            <div className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface/10">
               <ScanBarcode className="size-9 text-surface" strokeWidth={1.5} />
               <div className="absolute inset-x-2 h-0.5 bg-primary animate-scanline" />
             </div>
@@ -429,7 +487,7 @@ function Scan({ s, lines, totals, dispatch }: ScreenProps & { lines: Line[] }) {
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
                 placeholder="4600000000000"
                 inputMode="numeric"
-                className="h-12 min-w-0 flex-1 rounded-full border border-surface/25 bg-surface/10 px-4 text-sm font-medium tracking-[0.2em] outline-hidden placeholder:text-surface/40 focus:border-primary"
+                className="h-12 min-w-0 flex-1 rounded-lg border border-surface/25 bg-surface/10 px-4 text-sm font-medium tracking-[0.2em] outline-hidden placeholder:text-surface/40 focus:border-primary"
               />
               <Btn
                 variant="lime"
@@ -449,14 +507,14 @@ function Scan({ s, lines, totals, dispatch }: ScreenProps & { lines: Line[] }) {
 
         <div className="mt-4 space-y-2 pb-4">
           {lines.length === 0 && (
-            <div className="rounded-3xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
+            <div className="rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
               Корзина пока пуста
             </div>
           )}
           {lines.map(({ p, q }) => (
             <div
               key={p.id}
-              className="flex items-center gap-3 rounded-3xl border border-border p-3 animate-rise"
+              className="flex items-center gap-3 rounded-xl border border-border p-3 animate-rise"
             >
               <ProductArt id={p.id} size={64} />
               <div className="min-w-0 flex-1">
@@ -466,11 +524,11 @@ function Scan({ s, lines, totals, dispatch }: ScreenProps & { lines: Line[] }) {
               </div>
               <div className="flex shrink-0 flex-col items-end gap-2">
                 <div className="text-sm font-semibold tabular-nums">{rub(p.price * q)}</div>
-                <div className="flex items-center rounded-full border border-border">
+                <div className="flex items-center overflow-hidden rounded-lg border border-border">
                   <button
                     aria-label="Убавить"
                     onClick={() => dispatch({ t: "qty", id: p.id, d: -1 })}
-                    className="grid size-8 place-items-center rounded-full transition active:bg-primary"
+                    className="grid size-8 place-items-center transition active:bg-primary"
                   >
                     <Minus className="size-3.5" strokeWidth={2} />
                   </button>
@@ -478,7 +536,7 @@ function Scan({ s, lines, totals, dispatch }: ScreenProps & { lines: Line[] }) {
                   <button
                     aria-label="Прибавить"
                     onClick={() => dispatch({ t: "qty", id: p.id, d: 1 })}
-                    className="grid size-8 place-items-center rounded-full transition active:bg-primary"
+                    className="grid size-8 place-items-center transition active:bg-primary"
                   >
                     <Plus className="size-3.5" strokeWidth={2} />
                   </button>
@@ -489,7 +547,7 @@ function Scan({ s, lines, totals, dispatch }: ScreenProps & { lines: Line[] }) {
         </div>
       </div>
       {totals.goods > 0 && (
-        <div className="mx-4 mt-2 rounded-2xl bg-secondary px-4 py-3">
+        <div className="mx-4 mt-2 rounded-lg bg-secondary px-4 py-3">
           <div className="flex items-center gap-3 text-xs">
             <Gift className="size-4 shrink-0" />
             <span className="flex-1">
@@ -503,9 +561,9 @@ function Scan({ s, lines, totals, dispatch }: ScreenProps & { lines: Line[] }) {
               )}
             </span>
           </div>
-          <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-on-surface/10">
+          <div className="mt-2.5 h-1 overflow-hidden bg-on-surface/10">
             <div
-              className="h-full rounded-full bg-on-surface transition-all duration-500"
+              className="h-full bg-on-surface transition-all duration-500"
               style={{ width: `${Math.min(100, (totals.goods / GIFT_THRESHOLD) * 100)}%` }}
             />
           </div>
@@ -546,12 +604,12 @@ function Loyalty({ s, totals, dispatch }: ScreenProps) {
         <p className="mt-2 text-sm text-muted-foreground">Скидка 5% и баллы за каждую покупку</p>
         {!s.loyalty ? (
           <>
-            <div className="mt-6 flex rounded-full bg-secondary p-1">
+            <div className="mt-6 flex rounded-lg bg-secondary p-1">
               {(["qr", "phone"] as const).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
-                  className={`flex-1 rounded-full py-2.5 text-sm font-medium transition ${
+                  className={`flex-1 rounded-md py-2.5 text-sm font-medium transition ${
                     mode === m ? "bg-on-surface text-surface" : "text-muted-foreground"
                   }`}
                 >
@@ -562,7 +620,7 @@ function Loyalty({ s, totals, dispatch }: ScreenProps) {
             {mode === "qr" ? (
               <button
                 onClick={read}
-                className="relative mx-auto mt-8 grid aspect-square w-72 place-items-center overflow-hidden rounded-[2rem] bg-on-surface text-surface"
+                className="relative mx-auto mt-8 grid aspect-square w-72 place-items-center overflow-hidden rounded-2xl bg-on-surface text-surface"
               >
                 {[
                   ["top-4 left-4", "border-l-2 border-t-2"],
@@ -594,7 +652,7 @@ function Loyalty({ s, totals, dispatch }: ScreenProps) {
               </button>
             ) : (
               <div className="mt-6">
-                <div className="rounded-2xl bg-secondary px-5 py-4 text-2xl font-semibold tracking-wider tabular-nums">
+                <div className="rounded-lg bg-secondary px-5 py-4 text-2xl font-semibold tracking-wider tabular-nums">
                   +7 {phone.padEnd(10, "·").replace(/(.{3})(.{3})(.{2})(.{2})/, "$1 $2‑$3‑$4")}
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2">
@@ -608,7 +666,7 @@ function Loyalty({ s, totals, dispatch }: ScreenProps) {
                         onClick={() =>
                           setPhone((p) => (k === "⌫" ? p.slice(0, -1) : p.length < 10 ? p + k : p))
                         }
-                        className="grid h-14 place-items-center rounded-2xl bg-secondary text-xl font-medium transition active:bg-primary"
+                        className="grid h-14 place-items-center rounded-lg bg-secondary text-xl font-medium transition active:bg-primary"
                       >
                         {k === "⌫" ? <Delete className="size-5" /> : k}
                       </button>
@@ -625,13 +683,13 @@ function Loyalty({ s, totals, dispatch }: ScreenProps) {
           </>
         ) : (
           <div className="animate-rise">
-            <div className="relative mt-6 overflow-hidden rounded-[1.75rem] bg-on-surface p-6 text-surface">
+            <div className="relative mt-6 overflow-hidden rounded-2xl bg-on-surface p-6 text-surface">
               <Apple
                 className="absolute -bottom-10 -right-8 size-48 text-primary/15"
                 fill="currentColor"
                 strokeWidth={1}
               />
-              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
+              <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.1em] text-primary">
                 <span>Золотое Яблоко</span>
                 <span>{LOYALTY.tier}</span>
               </div>
@@ -639,8 +697,8 @@ function Loyalty({ s, totals, dispatch }: ScreenProps) {
                 Здравствуйте, {LOYALTY.name}!
               </div>
               <div className="mt-1 text-sm text-surface/60">Баланс: {LOYALTY.points} баллов</div>
-              <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-surface/15">
-                <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+              <div className="mt-5 h-1.5 overflow-hidden bg-surface/15">
+                <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
               </div>
               <div className="mt-2 text-xs text-surface/60">
                 {left > 0
@@ -648,7 +706,7 @@ function Loyalty({ s, totals, dispatch }: ScreenProps) {
                   : `Уровень ${NEXT_TIER.name} откроется после покупки`}
               </div>
             </div>
-            <label className="mt-4 flex cursor-pointer items-center justify-between gap-4 rounded-3xl border border-border p-4">
+            <label className="mt-4 flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border p-4">
               <div>
                 <div className="text-sm font-medium">Списать баллы</div>
                 <div className="mt-0.5 text-xs text-muted-foreground">до 30% от суммы покупки</div>
@@ -659,7 +717,9 @@ function Loyalty({ s, totals, dispatch }: ScreenProps) {
                 onChange={(e) => dispatch({ t: "points", on: e.target.checked })}
                 className="peer sr-only"
               />
-              <span className="relative h-8 w-14 shrink-0 rounded-full bg-on-surface/15 transition peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 after:absolute after:left-1 after:top-1 after:size-6 after:rounded-full after:bg-on-surface after:transition-transform peer-checked:after:translate-x-6" />
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg border-2 border-border bg-surface transition peer-checked:border-on-surface peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2">
+                {s.usePoints && <Check className="size-5" strokeWidth={3} />}
+              </span>
             </label>
             <div className="mt-4 space-y-1 text-sm">
               <Row label="Скидка по карте 5%" value={`−${rub(totals.loyaltyDiscount)}`} />
@@ -695,12 +755,12 @@ function Bag({ s, totals, dispatch }: ScreenProps) {
               <button
                 key={b.id}
                 onClick={() => dispatch({ t: "bag", bag: b.id })}
-                className={`flex w-full items-center gap-4 rounded-3xl p-4 text-left transition ${
+                className={`flex w-full items-center gap-4 rounded-xl p-4 text-left transition ${
                   on ? "bg-primary text-primary-foreground" : "border border-border bg-surface"
                 }`}
               >
                 <div
-                  className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl ${
+                  className={`grid h-14 w-14 shrink-0 place-items-center rounded-lg ${
                     on ? "bg-on-surface text-primary" : "bg-secondary"
                   }`}
                 >
@@ -718,7 +778,7 @@ function Bag({ s, totals, dispatch }: ScreenProps) {
                   {b.price ? rub(b.price) : "0 ₽"}
                 </div>
                 <div
-                  className={`grid size-6 shrink-0 place-items-center rounded-full border-2 transition ${
+                  className={`grid size-6 shrink-0 place-items-center rounded-md border-2 transition ${
                     on ? "border-on-surface bg-on-surface" : "border-border"
                   }`}
                 >
@@ -738,7 +798,7 @@ function Bag({ s, totals, dispatch }: ScreenProps) {
                   <button
                     key={x.id}
                     onClick={() => dispatch({ t: "sample", id: x.id })}
-                    className={`relative rounded-3xl p-3 pb-4 text-center transition ${
+                    className={`relative rounded-xl p-3 pb-4 text-center transition ${
                       on ? "bg-primary text-primary-foreground" : "border border-border bg-surface"
                     }`}
                   >
@@ -747,7 +807,7 @@ function Bag({ s, totals, dispatch }: ScreenProps) {
                     </div>
                     <div className="mt-2 text-xs font-medium leading-tight">{x.name}</div>
                     {on && (
-                      <div className="absolute right-2.5 top-2.5 grid size-6 place-items-center rounded-full bg-on-surface">
+                      <div className="absolute right-2.5 top-2.5 grid size-6 place-items-center rounded-md bg-on-surface">
                         <Check className="size-3.5 text-primary" strokeWidth={3} />
                       </div>
                     )}
@@ -795,14 +855,14 @@ function Pay({
     return () => clearTimeout(t);
   }, [method, onPaid]);
   const tile =
-    "flex max-h-[13.75rem] flex-col items-center justify-center gap-5 rounded-3xl border border-border transition active:bg-secondary";
+    "flex max-h-[13.75rem] flex-col items-center justify-center gap-5 rounded-xl border border-border transition active:bg-secondary";
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col px-4 pt-5">
-        <h2 className={H1}>
+      <div className="flex min-h-0 flex-1 flex-col px-4 pt-4">
+        <h2 className={`shrink-0 ${H1}`}>
           Способ <Mark>оплаты</Mark>
         </h2>
-        <div className="mt-4 space-y-1 rounded-2xl bg-secondary px-4 py-3 text-sm">
+        <div className="mt-3 shrink-0 space-y-1 rounded-lg bg-secondary px-4 py-3 text-sm">
           <Row label="Товары" value={rub(totals.goods)} />
           {totals.loyaltyDiscount > 0 && (
             <Row label="Скидка по карте" value={`−${rub(totals.loyaltyDiscount)}`} />
@@ -811,49 +871,58 @@ function Pay({
           {totals.bagPrice > 0 && <Row label="Пакет" value={rub(totals.bagPrice)} />}
         </div>
         {!method ? (
-          <div className="mt-6 grid min-h-0 flex-1 grid-cols-2 grid-rows-[minmax(0,1fr)] gap-3 pb-2">
-            <button onClick={() => setMethod("card")} className={tile}>
-              <div className="relative h-14 w-[5.5rem] overflow-hidden rounded-xl bg-primary">
+          <div className="mt-4 grid min-h-0 flex-1 grid-cols-2 grid-rows-[minmax(0,1fr)] gap-3 pb-2">
+            <button type="button" onClick={() => setMethod("card")} className={tile}>
+              <div className="relative h-14 w-[5.5rem] overflow-hidden rounded-lg bg-primary">
                 <div className="absolute inset-x-0 top-3.5 h-3 bg-on-surface/15" />
-                <div className="absolute left-3 top-8 size-3.5 rounded-[3px] border-2 border-on-surface/40" />
+                <div className="absolute left-3 top-8 size-3.5 border-2 border-on-surface/40" />
               </div>
               <div className="text-sm font-medium">Банковская карта</div>
             </button>
-            <button onClick={() => setMethod("sbp")} className={tile}>
-              <div className="grid size-14 place-items-center rounded-2xl bg-on-surface">
+            <button type="button" onClick={() => setMethod("sbp")} className={tile}>
+              <div className="grid size-14 place-items-center rounded-lg bg-on-surface">
                 <QrCode className="size-8 text-primary" />
               </div>
               <div className="text-sm font-medium">СБП по QR</div>
             </button>
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center pb-4 text-center">
-            {method === "card" ? (
-              <div className="relative grid size-52 place-items-center overflow-hidden rounded-[2rem] bg-on-surface">
-                <div className="absolute inset-6 rounded-full border border-primary animate-pulse-ring" />
-                <div className="absolute inset-6 rounded-full border border-primary animate-pulse-ring [animation-delay:1s]" />
-                <Nfc className="relative size-20 text-primary" strokeWidth={1.2} />
-              </div>
-            ) : (
-              <div className="rounded-[2rem] border border-border p-5">
-                <div className="grid size-44 grid-cols-21">
-                  {Array.from({ length: QR_N * QR_N }, (_, i) => (
-                    <div
-                      key={i}
-                      className={
-                        qrDark(i % QR_N, Math.floor(i / QR_N)) ? "bg-on-surface" : "bg-surface"
-                      }
-                    />
-                  ))}
+          <div className="mt-2 flex min-h-0 flex-1 flex-col overflow-y-auto pb-1">
+            <div className="my-auto flex flex-col items-center py-1 text-center [@media(max-height:680px)]:flex-row [@media(max-height:680px)]:justify-center [@media(max-height:680px)]:gap-4 [@media(max-height:680px)]:text-left">
+              {method === "card" ? (
+                <div className="relative grid size-[clamp(6.5rem,19dvh,11rem)] shrink-0 place-items-center overflow-hidden rounded-2xl bg-on-surface [@media(max-height:680px)]:size-24">
+                  <div className="absolute inset-4 rounded-xl border border-primary animate-pulse-ring [@media(max-height:680px)]:inset-2.5" />
+                  <div className="absolute inset-4 rounded-xl border border-primary animate-pulse-ring [animation-delay:1s] [@media(max-height:680px)]:inset-2.5" />
+                  <Nfc
+                    className="relative size-14 text-primary @[420px]:size-20 [@media(max-height:680px)]:size-11"
+                    strokeWidth={1.2}
+                  />
+                </div>
+              ) : (
+                <div className="shrink-0 rounded-2xl border border-border bg-surface p-2.5 sm:p-3.5 [@media(max-height:680px)]:rounded-xl [@media(max-height:680px)]:p-2">
+                  <div className="grid size-[clamp(6.5rem,19dvh,10.5rem)] grid-cols-21 [@media(max-height:680px)]:size-24">
+                    {Array.from({ length: QR_N * QR_N }, (_, i) => (
+                      <div
+                        key={i}
+                        className={
+                          qrDark(i % QR_N, Math.floor(i / QR_N)) ? "bg-on-surface" : "bg-surface"
+                        }
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="mt-3 [@media(max-height:680px)]:mt-0">
+                <div className="text-base font-semibold leading-tight tracking-tight @[420px]:text-xl [@media(max-height:680px)]:text-sm">
+                  {method === "card"
+                    ? "Приложите карту или телефон к терминалу"
+                    : "Отсканируйте QR в приложении банка"}
+                </div>
+                <div className="mt-1 text-xs font-medium text-muted-foreground @[420px]:text-sm">
+                  Ожидаем оплату…
                 </div>
               </div>
-            )}
-            <div className="mt-6 text-xl font-semibold leading-tight tracking-tight">
-              {method === "card"
-                ? "Приложите карту или телефон к терминалу"
-                : "Отсканируйте QR в приложении банка"}
             </div>
-            <div className="mt-2 text-sm font-medium text-muted-foreground">Ожидаем оплату…</div>
           </div>
         )}
       </div>
@@ -890,8 +959,8 @@ function Done({
   const sample = SAMPLES.find((x) => x.id === s.sample);
   return (
     <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-4">
-      <div className="rounded-[2rem] bg-primary p-6 text-center text-primary-foreground">
-        <div className="mx-auto grid size-16 place-items-center rounded-full bg-on-surface">
+      <div className="rounded-2xl bg-primary p-6 text-center text-primary-foreground">
+        <div className="mx-auto grid size-16 place-items-center rounded-xl bg-on-surface">
           <Check className="size-8 text-primary" strokeWidth={3} />
         </div>
         <h2 className={`mt-4 ${H1}`}>Спасибо за покупку!</h2>
@@ -902,10 +971,8 @@ function Done({
           </p>
         )}
       </div>
-      <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-3xl border border-border p-5 font-mono text-xs">
-        <div className="text-center text-[11px] font-bold uppercase tracking-[0.2em]">
-          Золотое Яблоко
-        </div>
+      <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-xl border border-border p-5 font-mono text-xs">
+        <div className="text-center text-[11px] font-bold tracking-[0.12em]">Золотое Яблоко</div>
         <div className="mb-3 mt-1 text-center text-muted-foreground">Кассовый чек · касса №7</div>
         {lines.map(({ p, q }) => (
           <div key={p.id} className="flex justify-between gap-2 py-0.5">

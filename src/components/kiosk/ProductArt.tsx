@@ -6,14 +6,18 @@ export const productImg = (id: string) => imgs[`../../assets/products/${id}.jpg`
 
 export function ProductArt({ id, size = 96 }: { id: string; size?: number }) {
   return (
-    <img
-      src={productImg(id)}
-      alt=""
-      width={size}
-      height={size}
-      loading="lazy"
-      className="shrink-0 rounded-2xl object-cover"
+    <div
+      className="shrink-0 overflow-hidden rounded-lg bg-[#f6efdd]"
       style={{ width: size, height: size }}
-    />
+    >
+      <img
+        src={productImg(id)}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        className="size-full object-contain"
+      />
+    </div>
   );
 }

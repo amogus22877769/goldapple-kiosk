@@ -30,13 +30,13 @@
  */
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  --radius-4xl: 0;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -77,7 +77,7 @@
 }
 
 :root {
-  --radius: 1rem;
+  --radius: 0px;
   --surface: oklch(1 0 0);
   --on-surface: oklch(0 0 0);
   --background: var(--surface);
@@ -157,6 +157,13 @@
     border-color: var(--color-border);
   }
 
+  button,
+  input,
+  select,
+  textarea {
+    text-transform: inherit;
+  }
+
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
@@ -201,4 +208,54 @@
 }
 @utility animate-rise {
   animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Blob motion for the BackgroundGradientAnimation component. */
+@keyframes moveHorizontal {
+  0% {
+    transform: translateX(-50%) translateY(-10%);
+  }
+  50% {
+    transform: translateX(50%) translateY(10%);
+  }
+  100% {
+    transform: translateX(-50%) translateY(-10%);
+  }
+}
+@keyframes moveInCircle {
+  0% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(180deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+@keyframes moveVertical {
+  0% {
+    transform: translateY(-50%);
+  }
+  50% {
+    transform: translateY(50%);
+  }
+  100% {
+    transform: translateY(-50%);
+  }
+}
+@utility animate-first {
+  animation: moveVertical 30s ease infinite;
+}
+@utility animate-second {
+  animation: moveInCircle 20s reverse infinite;
+}
+@utility animate-third {
+  animation: moveInCircle 40s linear infinite;
+}
+@utility animate-fourth {
+  animation: moveHorizontal 40s ease infinite;
+}
+@utility animate-fifth {
+  animation: moveInCircle 20s ease infinite;
 }
