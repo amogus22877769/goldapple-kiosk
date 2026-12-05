@@ -1,0 +1,966 @@
+import { useEffect, useMemo, useReducer, useState } from "react";
+import {
+  Apple,
+  ArrowLeft,
+  ArrowRight,
+  Bell,
+  Check,
+  Delete,
+  Gift,
+  Leaf,
+  Mail,
+  MessageSquare,
+  Minus,
+  Nfc,
+  Plus,
+  Printer,
+  QrCode,
+  ScanBarcode,
+  ShoppingBag,
+  ShoppingBasket,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  BAGS,
+  GIFT_THRESHOLD,
+  LOYALTY,
+  NEXT_TIER,
+  PRODUCTS,
+  SAMPLES,
+  byId,
+  rub,
+  type BagId,
+  type Product,
+} from "./data";
+import { cn } from "@/lib/utils";
+import { ProductArt, productImg } from "./ProductArt";
+
+type Step = "welcome" | "scan" | "loyalty" | "bag" | "pay" | "done";
+type State = {
+  step: Step;
+  cart: Record<string, number>;
+  loyalty: boolean;
+  usePoints: boolean;
+  bag: BagId;
+  sample: string | null;
+  lastScanned: string | null;
+};
+type Action =
+  | { t: "go"; step: Step }
+  | { t: "add"; id: string }
+  | { t: "qty"; id: string; d: number }
+  | { t: "loyalty"; on: boolean }
+  | { t: "points"; on: boolean }
+  | { t: "bag"; bag: BagId }
+  | { t: "sample"; id: string }
+  | { t: "reset" };
+
+const init: State = {
+  step: "welcome",
+  cart: {},
+  loyalty: false,
+  usePoints: false,
+  bag: "none",
+  sample: null,
+  lastScanned: null,
+};
+
+function reducer(s: State, a: Action): State {
+  switch (a.t) {
+    case "go":
+      return { ...s, step: a.step };
+    case "add":
+      return { ...s, cart: { ...s.cart, [a.id]: (s.cart[a.id] ?? 0) + 1 }, lastScanned: a.id };
+    case "qty": {
+      const n = (s.cart[a.id] ?? 0) + a.d;
+      const cart = { ...s.cart };
+      if (n <= 0) delete cart[a.id];
+      else cart[a.id] = n;
+      return {
+        ...s,
+        cart,
+        lastScanned: n <= 0 && s.lastScanned === a.id ? null : s.lastScanned,
+      };
+    }
+    case "loyalty":
+      return { ...s, loyalty: a.on };
+    case "points":
+      return { ...s, usePoints: a.on };
+    case "bag":
+      return { ...s, bag: a.bag };
+    case "sample":
+      return { ...s, sample: a.id };
+    case "reset":
+      return init;
+  }
+}
+
+const STEPS: { id: Step; label: string }[] = [
+  { id: "scan", label: "Товары" },
+  { id: "loyalty", label: "Карта" },
+  { id: "bag", label: "Пакет" },
+  { id: "pay", label: "Оплата" },
+];
+
+const H1 = "text-[2rem] font-semibold leading-[1.08] tracking-[-0.03em]";
+const META = "text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground";
+const BTN = {
+  dark: "bg-on-surface text-surface disabled:bg-on-surface/8 disabled:text-on-surface/35",
+  lime: "bg-primary text-primary-foreground disabled:bg-on-surface/8 disabled:text-on-surface/35",
+  outline: "border border-border bg-surface disabled:opacity-50",
+  outlineDark:
+    "border border-surface/25 bg-transparent text-surface active:bg-surface/10 disabled:opacity-50",
+};
+const BAG_ICON: Record<BagId, LucideIcon> = {
+  none: Leaf,
+  paper: ShoppingBag,
+  shopper: ShoppingBasket,
+};
+const SEND: [string, LucideIcon][] = [
+  ["Печать", Printer],
+  ["На e‑mail", Mail],
+  ["В SMS", MessageSquare],
+];
+
+export function Kiosk() {
+  const [s, dispatch] = useReducer(reducer, init);
+  const lines = useMemo(
+    () =>
+      Object.entries(s.cart).flatMap(([id, q]) => {
+        const p = byId(id);
+        return p ? [{ p, q }] : [];
+      }),
+    [s.cart],
+  );
+  const goods = lines.reduce((a, l) => a + l.p.price * l.q, 0);
+  const loyaltyDiscount = s.loyalty ? Math.round(goods * 0.05) : 0;
+  const bagPrice = BAGS.find((b) => b.id === s.bag)?.price ?? 0;
+  const pointsUsed =
+    s.loyalty && s.usePoints
+      ? Math.min(LOYALTY.points, Math.floor((goods - loyaltyDiscount) * 0.3))
+      : 0;
+  const total = goods - loyaltyDiscount - pointsUsed + bagPrice;
+  const count = lines.reduce((a, l) => a + l.q, 0);
+  const totals = { goods, loyaltyDiscount, bagPrice, pointsUsed, total, count };
+
+  return (
+    <div className="relative flex min-h-screen items-center justify-center bg-on-surface p-4">
+      <div className="pointer-events-none absolute left-1/2 top-1/2 size-[70vmin] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/20 blur-[100px]" />
+      <div
+        className="relative flex aspect-[9/16] w-full max-w-[600px] flex-col overflow-hidden rounded-[2.5rem] bg-surface text-on-surface shadow-2xl"
+        style={{ maxHeight: "calc(100vh - 2rem)" }}
+      >
+        <Header step={s.step} onHome={() => dispatch({ t: "reset" })} />
+        <div key={s.step} className="relative z-10 flex min-h-0 flex-1 flex-col animate-rise">
+          {s.step === "welcome" && <Welcome onStart={() => dispatch({ t: "go", step: "scan" })} />}
+          {s.step === "scan" && <Scan s={s} lines={lines} totals={totals} dispatch={dispatch} />}
+          {s.step === "loyalty" && <Loyalty s={s} totals={totals} dispatch={dispatch} />}
+          {s.step === "bag" && <Bag s={s} totals={totals} dispatch={dispatch} />}
+          {s.step === "pay" && (
+            <Pay
+              totals={totals}
+              onPaid={() => dispatch({ t: "go", step: "done" })}
+              onBack={() => dispatch({ t: "go", step: "bag" })}
+            />
+          )}
+          {s.step === "done" && (
+            <Done s={s} lines={lines} totals={totals} onReset={() => dispatch({ t: "reset" })} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type Totals = {
+  goods: number;
+  loyaltyDiscount: number;
+  bagPrice: number;
+  pointsUsed: number;
+  total: number;
+  count: number;
+};
+type Line = { p: Product; q: number };
+type ScreenProps = { s: State; totals: Totals; dispatch: React.Dispatch<Action> };
+
+function Mark({ children }: { children: React.ReactNode }) {
+  return <span className="rounded-lg bg-primary px-1.5 text-primary-foreground">{children}</span>;
+}
+
+function Btn({
+  variant = "dark",
+  className = "",
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof BTN }) {
+  return (
+    <button
+      {...props}
+      className={cn(
+        "inline-flex items-center justify-center gap-2 rounded-full px-6 py-4 text-[15px] font-semibold tracking-tight transition active:scale-[.98] disabled:active:scale-100",
+        BTN[variant],
+        className,
+      )}
+    />
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <span>{label}</span>
+      <span className="font-medium tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+function Logo() {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <div className="grid size-10 shrink-0 place-items-center rounded-full bg-on-surface">
+        <Apple className="size-5 text-primary" fill="currentColor" strokeWidth={1.5} />
+      </div>
+      <div className="min-w-0 leading-none">
+        <div className="truncate text-[13px] font-bold uppercase tracking-[-0.01em]">
+          Золотое Яблоко
+        </div>
+        <div className="mt-1.5 truncate text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+          Касса самообслуживания
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Header({ step, onHome }: { step: Step; onHome: () => void }) {
+  const idx = STEPS.findIndex((x) => x.id === step);
+  const [help, setHelp] = useState(false);
+  useEffect(() => {
+    if (!help) return;
+    const t = setTimeout(() => setHelp(false), 3000);
+    return () => clearTimeout(t);
+  }, [help]);
+  const inFlow = step !== "welcome" && step !== "done";
+  return (
+    <div className="relative z-20 px-5 pt-6">
+      <div className="flex items-center justify-between">
+        <button
+          onClick={onHome}
+          aria-label="В начало"
+          className="min-w-0 rounded-2xl transition active:opacity-60"
+        >
+          <Logo />
+        </button>
+        {inFlow &&
+          (help ? (
+            <div className="rounded-full bg-on-surface px-4 py-2.5 text-xs font-medium text-surface">
+              Консультант уже идёт к вам
+            </div>
+          ) : (
+            <button
+              onClick={() => setHelp(true)}
+              className="flex shrink-0 items-center gap-2 rounded-full border border-border px-4 py-2.5 text-xs font-medium transition active:bg-secondary"
+            >
+              <Bell className="size-4" />
+              <span className="hidden sm:inline">Позвать консультанта</span>
+            </button>
+          ))}
+      </div>
+      {idx >= 0 && (
+        <div className="mt-5 flex gap-1.5">
+          {STEPS.map((x, i) => (
+            <div key={x.id} className="flex-1">
+              <div
+                className={`h-1 rounded-full transition-all duration-500 ${
+                  i < idx ? "bg-on-surface" : i === idx ? "bg-primary" : "bg-secondary"
+                }`}
+              />
+              <div
+                className={`mt-2 text-[11px] font-medium uppercase tracking-[0.12em] ${
+                  i === idx ? "text-on-surface" : "text-muted-foreground"
+                }`}
+              >
+                {x.label}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Footer({
+  totals,
+  children,
+  onBack,
+}: {
+  totals: Totals;
+  children: React.ReactNode;
+  onBack?: () => void;
+}) {
+  return (
+    <div className="mx-4 mb-4 mt-2 rounded-3xl bg-secondary p-3">
+      <div className="flex items-end justify-between px-3 pt-2">
+        <div className={META}>Итого · {totals.count} шт.</div>
+        <div className="text-[1.75rem] font-semibold leading-none tracking-[-0.03em] tabular-nums">
+          {rub(totals.total)}
+        </div>
+      </div>
+      <div className="mt-3 flex gap-2">
+        {onBack && (
+          <Btn variant="outline" onClick={onBack} aria-label="Назад" className="w-14 shrink-0 px-0">
+            <ArrowLeft className="size-5" />
+          </Btn>
+        )}
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function Welcome({ onStart }: { onStart: () => void }) {
+  const [lang, setLang] = useState<"RU" | "EN">("RU");
+  return (
+    <div onClick={onStart} className="flex min-h-0 flex-1 cursor-pointer flex-col px-4 pb-6 pt-4">
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-[2rem] bg-secondary">
+        <img
+          src={productImg("hero")}
+          alt="Парфюмерия"
+          className="absolute inset-0 size-full object-cover object-[50%_35%]"
+        />
+        <div className="absolute left-4 top-4 rounded-full bg-surface px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em]">
+          Добро пожаловать
+        </div>
+      </div>
+      <div className="mt-6 px-1">
+        <h1 className={H1}>
+          Ваш ритуал <Mark>красоты</Mark> —
+          <br />
+          без очереди
+        </h1>
+        <p className="mt-3 max-w-sm text-[15px] leading-snug text-muted-foreground">
+          Отсканируйте товары, приложите карту и оплатите за минуту
+        </p>
+      </div>
+      <div className="mt-6">
+        <Btn
+          onClick={(e) => {
+            e.stopPropagation();
+            onStart();
+          }}
+          className="w-full py-5 text-base"
+        >
+          Коснитесь, чтобы начать
+          <ArrowRight className="size-5" />
+        </Btn>
+        <div className="mt-4 flex justify-center" onClick={(e) => e.stopPropagation()}>
+          <div className="flex gap-1 rounded-full bg-secondary p-1">
+            {(["RU", "EN"] as const).map((l) => (
+              <button
+                key={l}
+                onClick={() => setLang(l)}
+                className={`rounded-full px-5 py-2 text-xs font-semibold transition ${
+                  lang === l ? "bg-on-surface text-surface" : "text-muted-foreground"
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Scan({ s, lines, totals, dispatch }: ScreenProps & { lines: Line[] }) {
+  const [manual, setManual] = useState(false);
+  const [code, setCode] = useState("");
+  const [flash, setFlash] = useState(0);
+  const scan = () => {
+    const pool = PRODUCTS.filter((p) => !s.cart[p.id]);
+    const p = (pool.length ? pool : PRODUCTS)[
+      Math.floor(Math.random() * (pool.length || PRODUCTS.length))
+    ];
+    if (p) {
+      dispatch({ t: "add", id: p.id });
+      setFlash((f) => f + 1);
+    }
+  };
+  const toGift = GIFT_THRESHOLD - totals.goods;
+  return (
+    <>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5">
+        <div className="relative overflow-hidden rounded-3xl bg-on-surface p-5 text-surface">
+          {flash > 0 && (
+            <div
+              key={flash}
+              className="pointer-events-none absolute inset-0 bg-primary/40 animate-out fade-out duration-700 fill-mode-forwards"
+            />
+          )}
+          <div className="flex items-center gap-4">
+            <div className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-surface/10">
+              <ScanBarcode className="size-9 text-surface" strokeWidth={1.5} />
+              <div className="absolute inset-x-2 h-0.5 bg-primary animate-scanline" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-lg font-semibold leading-tight tracking-tight">
+                Поднесите штрихкод
+              </div>
+              <div className="mt-1 text-xs text-surface/60">к сканеру под экраном</div>
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Btn variant="lime" onClick={scan} className="px-3 py-3.5 text-sm">
+              Имитировать скан
+            </Btn>
+            <Btn
+              variant="outlineDark"
+              onClick={() => setManual((m) => !m)}
+              className="px-3 py-3.5 text-sm"
+            >
+              Ввести код
+            </Btn>
+          </div>
+          {manual && (
+            <div className="mt-3 flex gap-2">
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                placeholder="4600000000000"
+                inputMode="numeric"
+                className="h-12 min-w-0 flex-1 rounded-full border border-surface/25 bg-surface/10 px-4 text-sm font-medium tracking-[0.2em] outline-hidden placeholder:text-surface/40 focus:border-primary"
+              />
+              <Btn
+                variant="lime"
+                disabled={code.length < 4}
+                onClick={() => {
+                  scan();
+                  setCode("");
+                  setManual(false);
+                }}
+                className="px-6 text-sm"
+              >
+                OK
+              </Btn>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-4 space-y-2 pb-4">
+          {lines.length === 0 && (
+            <div className="rounded-3xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
+              Корзина пока пуста
+            </div>
+          )}
+          {lines.map(({ p, q }) => (
+            <div
+              key={p.id}
+              className="flex items-center gap-3 rounded-3xl border border-border p-3 animate-rise"
+            >
+              <ProductArt id={p.id} size={64} />
+              <div className="min-w-0 flex-1">
+                <div className={`${META} truncate`}>{p.brand}</div>
+                <div className="mt-0.5 truncate text-sm font-medium leading-tight">{p.name}</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">{p.volume}</div>
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-2">
+                <div className="text-sm font-semibold tabular-nums">{rub(p.price * q)}</div>
+                <div className="flex items-center rounded-full border border-border">
+                  <button
+                    aria-label="Убавить"
+                    onClick={() => dispatch({ t: "qty", id: p.id, d: -1 })}
+                    className="grid size-8 place-items-center rounded-full transition active:bg-primary"
+                  >
+                    <Minus className="size-3.5" strokeWidth={2} />
+                  </button>
+                  <span className="w-5 text-center text-sm font-medium tabular-nums">{q}</span>
+                  <button
+                    aria-label="Прибавить"
+                    onClick={() => dispatch({ t: "qty", id: p.id, d: 1 })}
+                    className="grid size-8 place-items-center rounded-full transition active:bg-primary"
+                  >
+                    <Plus className="size-3.5" strokeWidth={2} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {totals.goods > 0 && (
+        <div className="mx-4 mt-2 rounded-2xl bg-secondary px-4 py-3">
+          <div className="flex items-center gap-3 text-xs">
+            <Gift className="size-4 shrink-0" />
+            <span className="flex-1">
+              {toGift > 0 ? (
+                <>
+                  Добавьте ещё на <span className="font-semibold">{rub(toGift)}</span> — и выберите
+                  пробник в подарок
+                </>
+              ) : (
+                <span className="font-semibold">Вам доступен пробник в подарок</span>
+              )}
+            </span>
+          </div>
+          <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-on-surface/10">
+            <div
+              className="h-full rounded-full bg-on-surface transition-all duration-500"
+              style={{ width: `${Math.min(100, (totals.goods / GIFT_THRESHOLD) * 100)}%` }}
+            />
+          </div>
+        </div>
+      )}
+      <Footer totals={totals}>
+        <Btn
+          disabled={!lines.length}
+          onClick={() => dispatch({ t: "go", step: "loyalty" })}
+          className="w-full"
+        >
+          Перейти к оплате
+        </Btn>
+      </Footer>
+    </>
+  );
+}
+
+function Loyalty({ s, totals, dispatch }: ScreenProps) {
+  const [mode, setMode] = useState<"qr" | "phone">("qr");
+  const [phone, setPhone] = useState("");
+  const [reading, setReading] = useState(false);
+  const read = () => {
+    setReading(true);
+    setTimeout(() => {
+      setReading(false);
+      dispatch({ t: "loyalty", on: true });
+    }, 1400);
+  };
+  const left = NEXT_TIER.spend - NEXT_TIER.current - totals.goods;
+  const pct = Math.min(100, ((NEXT_TIER.current + totals.goods) / NEXT_TIER.spend) * 100);
+  return (
+    <>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5">
+        <h2 className={H1}>
+          Карта <Mark>лояльности</Mark>
+        </h2>
+        <p className="mt-2 text-sm text-muted-foreground">Скидка 5% и баллы за каждую покупку</p>
+        {!s.loyalty ? (
+          <>
+            <div className="mt-6 flex rounded-full bg-secondary p-1">
+              {(["qr", "phone"] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMode(m)}
+                  className={`flex-1 rounded-full py-2.5 text-sm font-medium transition ${
+                    mode === m ? "bg-on-surface text-surface" : "text-muted-foreground"
+                  }`}
+                >
+                  {m === "qr" ? "QR из приложения" : "По номеру телефона"}
+                </button>
+              ))}
+            </div>
+            {mode === "qr" ? (
+              <button
+                onClick={read}
+                className="relative mx-auto mt-8 grid aspect-square w-72 place-items-center overflow-hidden rounded-[2rem] bg-on-surface text-surface"
+              >
+                {[
+                  ["top-4 left-4", "border-l-2 border-t-2"],
+                  ["top-4 right-4", "border-r-2 border-t-2"],
+                  ["bottom-4 left-4", "border-b-2 border-l-2"],
+                  ["bottom-4 right-4", "border-b-2 border-r-2"],
+                ].map(([pos, b]) => (
+                  <span
+                    key={pos}
+                    className={`absolute size-10 rounded-md border-primary ${pos} ${b}`}
+                  />
+                ))}
+                <div className="absolute inset-x-8 h-0.5 bg-primary animate-scanline" />
+                <div className="text-center text-sm leading-relaxed">
+                  {reading ? (
+                    <span className="font-medium text-primary">Считываем…</span>
+                  ) : (
+                    <>
+                      Поднесите QR‑код
+                      <br />
+                      к камере
+                      <br />
+                      <span className="mt-3 inline-block text-xs text-primary">
+                        (нажмите для демо)
+                      </span>
+                    </>
+                  )}
+                </div>
+              </button>
+            ) : (
+              <div className="mt-6">
+                <div className="rounded-2xl bg-secondary px-5 py-4 text-2xl font-semibold tracking-wider tabular-nums">
+                  +7 {phone.padEnd(10, "·").replace(/(.{3})(.{3})(.{2})(.{2})/, "$1 $2‑$3‑$4")}
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  {["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].map((k) =>
+                    k === "" ? (
+                      <span key="empty" />
+                    ) : (
+                      <button
+                        key={k}
+                        aria-label={k === "⌫" ? "Стереть" : k}
+                        onClick={() =>
+                          setPhone((p) => (k === "⌫" ? p.slice(0, -1) : p.length < 10 ? p + k : p))
+                        }
+                        className="grid h-14 place-items-center rounded-2xl bg-secondary text-xl font-medium transition active:bg-primary"
+                      >
+                        {k === "⌫" ? <Delete className="size-5" /> : k}
+                      </button>
+                    ),
+                  )}
+                </div>
+                <div className="mt-4">
+                  <Btn disabled={phone.length < 10} onClick={read} className="w-full">
+                    {reading ? "Ищем карту…" : "Найти карту"}
+                  </Btn>
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="animate-rise">
+            <div className="relative mt-6 overflow-hidden rounded-[1.75rem] bg-on-surface p-6 text-surface">
+              <Apple
+                className="absolute -bottom-10 -right-8 size-48 text-primary/15"
+                fill="currentColor"
+                strokeWidth={1}
+              />
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
+                <span>Золотое Яблоко</span>
+                <span>{LOYALTY.tier}</span>
+              </div>
+              <div className="mt-8 text-2xl font-semibold leading-tight tracking-tight">
+                Здравствуйте, {LOYALTY.name}!
+              </div>
+              <div className="mt-1 text-sm text-surface/60">Баланс: {LOYALTY.points} баллов</div>
+              <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-surface/15">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+              </div>
+              <div className="mt-2 text-xs text-surface/60">
+                {left > 0
+                  ? `До уровня ${NEXT_TIER.name} осталось ${rub(left)}`
+                  : `Уровень ${NEXT_TIER.name} откроется после покупки`}
+              </div>
+            </div>
+            <label className="mt-4 flex cursor-pointer items-center justify-between gap-4 rounded-3xl border border-border p-4">
+              <div>
+                <div className="text-sm font-medium">Списать баллы</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">до 30% от суммы покупки</div>
+              </div>
+              <input
+                type="checkbox"
+                checked={s.usePoints}
+                onChange={(e) => dispatch({ t: "points", on: e.target.checked })}
+                className="peer sr-only"
+              />
+              <span className="relative h-8 w-14 shrink-0 rounded-full bg-on-surface/15 transition peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 after:absolute after:left-1 after:top-1 after:size-6 after:rounded-full after:bg-on-surface after:transition-transform peer-checked:after:translate-x-6" />
+            </label>
+            <div className="mt-4 space-y-1 text-sm">
+              <Row label="Скидка по карте 5%" value={`−${rub(totals.loyaltyDiscount)}`} />
+              {totals.pointsUsed > 0 && (
+                <Row label="Баллами" value={`−${rub(totals.pointsUsed)}`} />
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+      <Footer totals={totals} onBack={() => dispatch({ t: "go", step: "scan" })}>
+        <Btn onClick={() => dispatch({ t: "go", step: "bag" })} className="w-full">
+          {s.loyalty ? "Продолжить" : "Без карты"}
+        </Btn>
+      </Footer>
+    </>
+  );
+}
+
+function Bag({ s, totals, dispatch }: ScreenProps) {
+  const gift = totals.goods >= GIFT_THRESHOLD;
+  return (
+    <>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5">
+        <h2 className={H1}>
+          Нужен <Mark>пакет</Mark>?
+        </h2>
+        <div className="mt-6 space-y-3">
+          {BAGS.map((b) => {
+            const on = s.bag === b.id;
+            const Icon = BAG_ICON[b.id];
+            return (
+              <button
+                key={b.id}
+                onClick={() => dispatch({ t: "bag", bag: b.id })}
+                className={`flex w-full items-center gap-4 rounded-3xl p-4 text-left transition ${
+                  on ? "bg-primary text-primary-foreground" : "border border-border bg-surface"
+                }`}
+              >
+                <div
+                  className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl ${
+                    on ? "bg-on-surface text-primary" : "bg-secondary"
+                  }`}
+                >
+                  <Icon className="size-7" strokeWidth={1.5} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold leading-tight">{b.title}</div>
+                  <div
+                    className={`mt-0.5 text-xs ${on ? "text-primary-foreground/60" : "text-muted-foreground"}`}
+                  >
+                    {b.note}
+                  </div>
+                </div>
+                <div className="text-base font-semibold tabular-nums">
+                  {b.price ? rub(b.price) : "0 ₽"}
+                </div>
+                <div
+                  className={`grid size-6 shrink-0 place-items-center rounded-full border-2 transition ${
+                    on ? "border-on-surface bg-on-surface" : "border-border"
+                  }`}
+                >
+                  {on && <Check className="size-3.5 text-primary" strokeWidth={3} />}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        {gift && (
+          <div className="mt-8 animate-rise">
+            <div className={META}>Подарок за покупку от {rub(GIFT_THRESHOLD)}</div>
+            <div className="mt-3 grid grid-cols-3 gap-3">
+              {SAMPLES.map((x) => {
+                const on = s.sample === x.id;
+                return (
+                  <button
+                    key={x.id}
+                    onClick={() => dispatch({ t: "sample", id: x.id })}
+                    className={`relative rounded-3xl p-3 pb-4 text-center transition ${
+                      on ? "bg-primary text-primary-foreground" : "border border-border bg-surface"
+                    }`}
+                  >
+                    <div className="flex justify-center">
+                      <ProductArt id={x.id} size={72} />
+                    </div>
+                    <div className="mt-2 text-xs font-medium leading-tight">{x.name}</div>
+                    {on && (
+                      <div className="absolute right-2.5 top-2.5 grid size-6 place-items-center rounded-full bg-on-surface">
+                        <Check className="size-3.5 text-primary" strokeWidth={3} />
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+      <Footer totals={totals} onBack={() => dispatch({ t: "go", step: "loyalty" })}>
+        <Btn onClick={() => dispatch({ t: "go", step: "pay" })} className="w-full">
+          К оплате
+        </Btn>
+      </Footer>
+    </>
+  );
+}
+
+const QR_N = 21;
+const qrDark = (x: number, y: number) => {
+  const a = x >= QR_N - 8 ? QR_N - 1 - x : x;
+  const b = y >= QR_N - 8 ? QR_N - 1 - y : y;
+  const finder =
+    a <= 6 &&
+    b <= 6 &&
+    (a === 0 || a === 6 || b === 0 || b === 6 || (a >= 2 && a <= 4 && b >= 2 && b <= 4));
+  const near = (x <= 7 && y <= 7) || (x >= QR_N - 8 && y <= 7) || (x <= 7 && y >= QR_N - 8);
+  return near ? finder : (x * 7919 + y * 104729 + x * y * 31) % 5 > 1;
+};
+
+function Pay({
+  totals,
+  onPaid,
+  onBack,
+}: {
+  totals: Totals;
+  onPaid: () => void;
+  onBack: () => void;
+}) {
+  const [method, setMethod] = useState<"card" | "sbp" | null>(null);
+  useEffect(() => {
+    if (!method) return;
+    const t = setTimeout(onPaid, 3200);
+    return () => clearTimeout(t);
+  }, [method, onPaid]);
+  const tile =
+    "flex max-h-[13.75rem] flex-col items-center justify-center gap-5 rounded-3xl border border-border transition active:bg-secondary";
+  return (
+    <>
+      <div className="flex min-h-0 flex-1 flex-col px-4 pt-5">
+        <h2 className={H1}>
+          Способ <Mark>оплаты</Mark>
+        </h2>
+        <div className="mt-4 space-y-1 rounded-2xl bg-secondary px-4 py-3 text-sm">
+          <Row label="Товары" value={rub(totals.goods)} />
+          {totals.loyaltyDiscount > 0 && (
+            <Row label="Скидка по карте" value={`−${rub(totals.loyaltyDiscount)}`} />
+          )}
+          {totals.pointsUsed > 0 && <Row label="Баллами" value={`−${rub(totals.pointsUsed)}`} />}
+          {totals.bagPrice > 0 && <Row label="Пакет" value={rub(totals.bagPrice)} />}
+        </div>
+        {!method ? (
+          <div className="mt-6 grid min-h-0 flex-1 grid-cols-2 grid-rows-[minmax(0,1fr)] gap-3 pb-2">
+            <button onClick={() => setMethod("card")} className={tile}>
+              <div className="relative h-14 w-[5.5rem] overflow-hidden rounded-xl bg-primary">
+                <div className="absolute inset-x-0 top-3.5 h-3 bg-on-surface/15" />
+                <div className="absolute left-3 top-8 size-3.5 rounded-[3px] border-2 border-on-surface/40" />
+              </div>
+              <div className="text-sm font-medium">Банковская карта</div>
+            </button>
+            <button onClick={() => setMethod("sbp")} className={tile}>
+              <div className="grid size-14 place-items-center rounded-2xl bg-on-surface">
+                <QrCode className="size-8 text-primary" />
+              </div>
+              <div className="text-sm font-medium">СБП по QR</div>
+            </button>
+          </div>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center pb-4 text-center">
+            {method === "card" ? (
+              <div className="relative grid size-52 place-items-center overflow-hidden rounded-[2rem] bg-on-surface">
+                <div className="absolute inset-6 rounded-full border border-primary animate-pulse-ring" />
+                <div className="absolute inset-6 rounded-full border border-primary animate-pulse-ring [animation-delay:1s]" />
+                <Nfc className="relative size-20 text-primary" strokeWidth={1.2} />
+              </div>
+            ) : (
+              <div className="rounded-[2rem] border border-border p-5">
+                <div className="grid size-44 grid-cols-21">
+                  {Array.from({ length: QR_N * QR_N }, (_, i) => (
+                    <div
+                      key={i}
+                      className={
+                        qrDark(i % QR_N, Math.floor(i / QR_N)) ? "bg-on-surface" : "bg-surface"
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="mt-6 text-xl font-semibold leading-tight tracking-tight">
+              {method === "card"
+                ? "Приложите карту или телефон к терминалу"
+                : "Отсканируйте QR в приложении банка"}
+            </div>
+            <div className="mt-2 text-sm font-medium text-muted-foreground">Ожидаем оплату…</div>
+          </div>
+        )}
+      </div>
+      <Footer totals={totals} onBack={method ? () => setMethod(null) : onBack}>
+        <div className="py-4 text-center text-xs text-muted-foreground">
+          {method ? "Демо: оплата пройдёт автоматически" : "Выберите способ оплаты"}
+        </div>
+      </Footer>
+    </>
+  );
+}
+
+function Done({
+  s,
+  lines,
+  totals,
+  onReset,
+}: {
+  s: State;
+  lines: Line[];
+  totals: Totals;
+  onReset: () => void;
+}) {
+  const [sec, setSec] = useState(20);
+  const [sent, setSent] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setInterval(() => setSec((x) => x - 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (sec <= 0) onReset();
+  }, [sec, onReset]);
+  const earned = Math.round(totals.total * 0.05);
+  const sample = SAMPLES.find((x) => x.id === s.sample);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-4">
+      <div className="rounded-[2rem] bg-primary p-6 text-center text-primary-foreground">
+        <div className="mx-auto grid size-16 place-items-center rounded-full bg-on-surface">
+          <Check className="size-8 text-primary" strokeWidth={3} />
+        </div>
+        <h2 className={`mt-4 ${H1}`}>Спасибо за покупку!</h2>
+        {s.loyalty && <p className="mt-2 text-sm font-medium">Начислено +{earned} баллов</p>}
+        {sample && (
+          <p className="mt-1 text-sm text-primary-foreground/70">
+            Не забудьте подарок: {sample.name.toLowerCase()}
+          </p>
+        )}
+      </div>
+      <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-3xl border border-border p-5 font-mono text-xs">
+        <div className="text-center text-[11px] font-bold uppercase tracking-[0.2em]">
+          Золотое Яблоко
+        </div>
+        <div className="mb-3 mt-1 text-center text-muted-foreground">Кассовый чек · касса №7</div>
+        {lines.map(({ p, q }) => (
+          <div key={p.id} className="flex justify-between gap-2 py-0.5">
+            <span className="truncate">
+              {p.name} ×{q}
+            </span>
+            <span>{rub(p.price * q)}</span>
+          </div>
+        ))}
+        {totals.bagPrice > 0 && (
+          <div className="flex justify-between py-0.5">
+            <span>Пакет</span>
+            <span>{rub(totals.bagPrice)}</span>
+          </div>
+        )}
+        {totals.loyaltyDiscount > 0 && (
+          <div className="flex justify-between py-0.5">
+            <span>Скидка</span>
+            <span>−{rub(totals.loyaltyDiscount)}</span>
+          </div>
+        )}
+        {totals.pointsUsed > 0 && (
+          <div className="flex justify-between py-0.5">
+            <span>Баллы</span>
+            <span>−{rub(totals.pointsUsed)}</span>
+          </div>
+        )}
+        <div className="mt-2 flex justify-between border-t border-dashed border-border pt-2 text-sm font-semibold">
+          <span>ИТОГО</span>
+          <span>{rub(totals.total)}</span>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        {SEND.map(([m, Icon]) => (
+          <Btn
+            key={m}
+            variant={sent === m ? "lime" : "outline"}
+            onClick={() => setSent(m)}
+            className="px-2 py-3 text-[13px]"
+          >
+            {sent === m ? (
+              <Check className="size-4" strokeWidth={2.5} />
+            ) : (
+              <Icon className="size-4" />
+            )}
+            {sent === m ? "Готово" : m}
+          </Btn>
+        ))}
+      </div>
+      <button
+        onClick={onReset}
+        className="mt-3 text-center text-xs font-medium text-muted-foreground"
+      >
+        Новая покупка · автоматически через {sec} с
+      </button>
+    </div>
+  );
+}
