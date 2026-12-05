@@ -853,8 +853,8 @@ function Bag({ s, totals, dispatch }: ScreenProps) {
           })}
         </div>
         {gift && (
-          <div className="mt-4 flex min-h-0 flex-1 flex-col justify-center animate-rise">
-            <div className={`${META} shrink-0`}>Подарок за покупку от {rub(GIFT_THRESHOLD)}</div>
+          <div className="mt-4 animate-rise">
+            <div className={META}>Подарок за покупку от {rub(GIFT_THRESHOLD)}</div>
             <div className="mt-2 grid grid-cols-3 gap-2">
               {SAMPLES.map((x) => {
                 const on = s.sample === x.id;
