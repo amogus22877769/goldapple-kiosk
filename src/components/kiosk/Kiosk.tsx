@@ -156,14 +156,14 @@ export function Kiosk() {
   const totals = { goods, loyaltyDiscount, bagPrice, pointsUsed, total, count };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-on-surface p-2 sm:p-4">
+    <div className="relative flex h-dvh w-full items-center justify-center overflow-hidden bg-surface sm:bg-on-surface sm:p-4">
       <BackgroundGradientAnimation
         {...GRADIENT}
         interactive={false}
-        containerClassName="pointer-events-none absolute inset-0 h-full w-full"
+        containerClassName="pointer-events-none absolute inset-0 hidden h-full w-full sm:block"
       />
-      <div className="relative z-10 flex h-[min(860px,calc(100dvh-1rem))] w-full max-w-[440px] flex-col rounded-[2rem] border border-white/80 bg-[#f1f1ee] p-2.5 shadow-[0_30px_90px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.25)] sm:h-[min(860px,calc(100dvh-2rem))] sm:p-3.5">
-        <div className="mb-2 flex shrink-0 items-center justify-between px-2 select-none">
+      <div className="relative z-10 flex h-full w-full flex-col bg-surface sm:h-[min(860px,calc(100dvh-2rem))] sm:max-w-[440px] sm:rounded-[2rem] sm:border sm:border-white/80 sm:bg-[#f1f1ee] sm:p-3.5 sm:shadow-[0_30px_90px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.25)]">
+        <div className="mb-2 hidden shrink-0 items-center justify-between px-2 select-none sm:flex">
           <div className="flex items-center gap-1.5">
             <span className="size-1.5 rounded-full bg-black/25" />
             <span className="text-[9px] font-semibold tracking-[0.14em] text-black/45 lowercase">
@@ -176,7 +176,7 @@ export function Kiosk() {
           <div className="w-10" aria-hidden="true" />
         </div>
 
-        <div className="@container relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface text-on-surface ring-1 ring-black/15 shadow-sm lowercase">
+        <div className="@container relative flex min-h-0 flex-1 flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-on-surface lowercase sm:rounded-xl sm:pt-0 sm:pb-0 sm:shadow-sm sm:ring-1 sm:ring-black/15">
           <Header step={s.step} onHome={() => dispatch({ t: "reset" })} />
           <div key={s.step} className="relative z-10 flex min-h-0 flex-1 flex-col animate-rise">
             {s.step === "welcome" && (
@@ -209,7 +209,7 @@ function KioskDeck({ step }: { step: Step }) {
   const payActive = step === "pay";
   const doneActive = step === "done";
   return (
-    <div className="mt-2.5 grid shrink-0 grid-cols-3 gap-2 select-none" aria-hidden="true">
+    <div className="mt-2.5 hidden shrink-0 grid-cols-3 gap-2 select-none sm:grid" aria-hidden="true">
       <div className="flex flex-col items-center justify-between rounded-xl border border-black/10 bg-[#e5e5e0] px-2 py-2">
         <div className="flex h-2.5 w-full max-w-[4.5rem] items-center justify-center rounded-full bg-on-surface px-1.5">
           <div
