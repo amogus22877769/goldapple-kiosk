@@ -305,9 +305,19 @@ function Row({ label, value }: { label: string; value: string }) {
 function Header({ step, onHome }: { step: Step; onHome: () => void }) {
   const idx = STEPS.findIndex((x) => x.id === step);
   const showHelp = step !== "done";
+  const [showTip, setShowTip] = useState(true);
+  useEffect(() => {
+    if (step !== "welcome") {
+      setShowTip(false);
+      return;
+    }
+    const t = setTimeout(() => setShowTip(false), 4500);
+    return () => clearTimeout(t);
+  }, [step]);
+
   return (
     <div className="relative z-20 px-4 pt-4">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
         <button
           type="button"
           onClick={onHome}
@@ -327,18 +337,36 @@ function Header({ step, onHome }: { step: Step; onHome: () => void }) {
           </div>
         </button>
         {showHelp ? (
-          <button
-            type="button"
-            onClick={() => alert("консультант уже идёт к вам ✨")}
-            aria-label="Позвать консультанта"
-            className="flex shrink-0 justify-self-end items-center gap-1 rounded-lg border border-border px-2 py-1.5 text-[10.5px] font-medium leading-[1.1] transition active:bg-secondary"
-          >
-            <Bell className="size-3.5 shrink-0" />
-            <span className="hidden @[340px]:inline text-left">
-              Позвать
-              <br className="@[460px]:hidden" /> консультанта
-            </span>
-          </button>
+          <div className="group relative justify-self-end">
+            <button
+              type="button"
+              onClick={() => {
+                setShowTip(false);
+                alert("консультант уже идёт к вам ✨");
+              }}
+              aria-label="Позвать консультанта"
+              aria-describedby="consultant-tip"
+              className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-surface transition hover:bg-secondary active:bg-secondary"
+            >
+              <Bell className="size-4" />
+            </button>
+            <div
+              id="consultant-tip"
+              role="tooltip"
+              className={cn(
+                "pointer-events-none absolute right-0 top-full z-30 mt-2 w-48 rounded-lg bg-on-surface px-3 py-2 text-[11px] font-medium leading-snug text-surface shadow-lg transition duration-200",
+                showTip
+                  ? "translate-y-0 opacity-100"
+                  : "-translate-y-1 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100",
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className="absolute -top-1 right-3.5 size-2 rotate-45 bg-on-surface"
+              />
+              Если нужна помощь консультанта — жмите сюда
+            </div>
+          </div>
         ) : (
           <div />
         )}
