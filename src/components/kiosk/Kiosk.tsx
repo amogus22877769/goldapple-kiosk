@@ -805,72 +805,73 @@ function Bag({ s, totals, dispatch }: ScreenProps) {
   const gift = totals.goods >= GIFT_THRESHOLD;
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5">
-        <h2 className={H1}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3.5 pb-2">
+        <h2 className={`shrink-0 ${H1}`}>
           Нужен <Mark>пакет</Mark>?
         </h2>
-        <div className="mt-6 space-y-3">
+        <div className="mt-3 grid shrink-0 grid-cols-3 gap-2">
           {BAGS.map((b) => {
             const on = s.bag === b.id;
             const Icon = BAG_ICON[b.id];
             return (
               <button
                 key={b.id}
+                type="button"
                 onClick={() => dispatch({ t: "bag", bag: b.id })}
-                className={`flex w-full items-center gap-4 rounded-xl p-4 text-left transition ${
+                className={`relative flex flex-col justify-between rounded-xl p-2.5 text-left transition ${
                   on ? "bg-primary text-primary-foreground" : "border border-border bg-surface"
                 }`}
               >
-                <div
-                  className={`grid h-14 w-14 shrink-0 place-items-center rounded-lg ${
-                    on ? "bg-on-surface text-primary" : "bg-secondary"
-                  }`}
-                >
-                  <Icon className="size-7" strokeWidth={1.5} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="font-semibold leading-tight">{b.title}</div>
+                <div className="flex items-start justify-between gap-1">
                   <div
-                    className={`mt-0.5 text-xs ${on ? "text-primary-foreground/60" : "text-muted-foreground"}`}
+                    className={`grid size-9 shrink-0 place-items-center rounded-lg ${
+                      on ? "bg-on-surface text-primary" : "bg-secondary"
+                    }`}
                   >
-                    {b.note}
+                    <Icon className="size-4.5" strokeWidth={1.6} />
+                  </div>
+                  <div
+                    className={`grid size-5 shrink-0 place-items-center rounded-md border-2 transition ${
+                      on ? "border-on-surface bg-on-surface" : "border-border"
+                    }`}
+                  >
+                    {on && <Check className="size-3 text-primary" strokeWidth={3} />}
                   </div>
                 </div>
-                <div className="text-base font-semibold tabular-nums">
-                  {b.price ? rub(b.price) : "0 ₽"}
-                </div>
-                <div
-                  className={`grid size-6 shrink-0 place-items-center rounded-md border-2 transition ${
-                    on ? "border-on-surface bg-on-surface" : "border-border"
-                  }`}
-                >
-                  {on && <Check className="size-3.5 text-primary" strokeWidth={3} />}
+                <div className="mt-2.5">
+                  <div className="text-xs font-semibold leading-tight">{b.title}</div>
+                  <div
+                    className={`mt-1 text-xs font-semibold tabular-nums ${
+                      on ? "text-primary-foreground/80" : "text-muted-foreground"
+                    }`}
+                  >
+                    {b.price ? rub(b.price) : "0 ₽"}
+                  </div>
                 </div>
               </button>
             );
           })}
         </div>
         {gift && (
-          <div className="mt-8 animate-rise">
-            <div className={META}>Подарок за покупку от {rub(GIFT_THRESHOLD)}</div>
-            <div className="mt-3 grid grid-cols-3 gap-3">
+          <div className="mt-4 flex min-h-0 flex-1 flex-col justify-center animate-rise">
+            <div className={`${META} shrink-0`}>Подарок за покупку от {rub(GIFT_THRESHOLD)}</div>
+            <div className="mt-2 grid grid-cols-3 gap-2">
               {SAMPLES.map((x) => {
                 const on = s.sample === x.id;
                 return (
                   <button
                     key={x.id}
+                    type="button"
                     onClick={() => dispatch({ t: "sample", id: x.id })}
-                    className={`relative rounded-xl p-3 pb-4 text-center transition ${
+                    className={`relative flex flex-col items-center rounded-xl p-2 text-center transition ${
                       on ? "bg-primary text-primary-foreground" : "border border-border bg-surface"
                     }`}
                   >
-                    <div className="flex justify-center">
-                      <ProductArt id={x.id} size={72} />
-                    </div>
-                    <div className="mt-2 text-xs font-medium leading-tight">{x.name}</div>
+                    <ProductArt id={x.id} size={52} />
+                    <div className="mt-1.5 text-[11px] font-medium leading-tight">{x.name}</div>
                     {on && (
-                      <div className="absolute right-2.5 top-2.5 grid size-6 place-items-center rounded-md bg-on-surface">
-                        <Check className="size-3.5 text-primary" strokeWidth={3} />
+                      <div className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-md bg-on-surface">
+                        <Check className="size-3 text-primary" strokeWidth={3} />
                       </div>
                     )}
                   </button>
